@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https:; img-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none';">
+<meta name="referrer" content="no-referrer">
+<title>Claude 牌 IP 查询器</title>
+<style>
+:root {
+  --bg: #0f1117;
+  --bg-card: #1a1d27;
+  --bg-input: #252836;
+  --border: #2d3142;
+  --text: #e4e6eb;
+  --text-dim: #8b8f9a;
+  --accent: #d97757;
+  --accent-hover: #e08868;
+  --success: #4ade80;
+  --error: #f87171;
+  --radius: 12px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+.container {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 40px 20px;
+}
+header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+header h1 {
+  font-size: 2rem;
+  margin-bottom: 8px;
+}
+header h1 .brand {
+  color: var(--accent);
+}
+header p {
+  color: var(--text-dim);
+  font-size: 0.95rem;
+}
+.panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 24px;
+}
+.input-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.input-row input[type="text"] {
+  flex: 1;
+  min-width: 200px;
+  padding: 12px 16px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+}
+.input-row input[type="text"]:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+button {
+  padding: 12px 24px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+button:hover {
+  background: var(--accent-hover);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.divider {
+  text-align: center;
+  color: var(--text-dim);
+  margin: 18px 0;
+  position: relative;
+  font-size: 0.85rem;
+}
+.divider span {
+  position: relative;
+  z-index: 1;
+  background: var(--bg-card);
+  padding: 0 12px;
+}
+.divider::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--border);
+}
+textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 12px 16px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 13px;
+  resize: vertical;
+}
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.message {
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-top: 16px;
+  font-size: 14px;
+  word-break: break-word;
+}
+.message.error {
+  background: rgba(248,113,113,0.1);
+  color: var(--error);
+  border: 1px solid rgba(248,113,113,0.3);
+}
+.message.info {
+  background: rgba(74,222,128,0.1);
+  color: var(--success);
+  border: 1px solid rgba(74,222,128,0.3);
+}
+.results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  transition: border-color 0.2s;
+}
+.card:hover {
+  border-color: var(--accent);
+}
+.card .field {
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+.card .value {
+  font-size: 16px;
+  font-weight: 600;
+  word-break: break-all;
+  margin-bottom: 6px;
+}
+.card .desc {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.card.highlight .value {
+  color: var(--accent);
+}
+.section-title {
+  font-size: 1.2rem;
+  margin-bottom: 16px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th, td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+th {
+  color: var(--accent);
+  font-size: 13px;
+}
+td {
+  font-size: 14px;
+}
+td:first-child {
+  font-family: Consolas, Monaco, monospace;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.loading::after {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  vertical-align: middle;
+  margin-left: 8px;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.hidden {
+  display: none;
+}
+footer {
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 12px;
+  margin-top: 40px;
+  line-height: 1.8;
+}
+footer a {
+  color: var(--accent);
+  text-decoration: none;
+}
+@media (max-width: 600px) {
+  header h1 { font-size: 1.5rem; }
+  .container { padding: 24px 16px; }
+  .panel { padding: 18px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1><span class="brand">Claude 牌</span> IP 查询器</h1>
+    <p>基于 Cloudflare CDN trace 端点的连接诊断工具</p>
+  </header>
+
+  <div class="panel">
+    <div class="input-row">
+      <input type="text" id="domain" value="claude.com" placeholder="输入域名，如 claude.com" autocomplete="off" spellcheck="false">
+      <button id="queryBtn" type="button">查询</button>
+    </div>
+    <div class="divider"><span>或手动粘贴 trace 输出</span></div>
+    <textarea id="manualInput" placeholder="fl=xxxxx&#10;h=claude.com&#10;ip=1.2.3.4&#10;ts=1234567890.000&#10;..." spellcheck="false"></textarea>
+    <div style="margin-top:12px;">
+      <button id="parseBtn" type="button">解析文本</button>
+    </div>
+    <div id="message" class="message hidden"></div>
+  </div>
+
+  <div id="resultsSection" class="hidden">
+    <h2 class="section-title">查询结果</h2>
+    <div id="results" class="results"></div>
+  </div>
+
+  <div class="panel">
+    <h2 class="section-title">字段说明</h2>
+    <table>
+      <thead>
+        <tr><th>字段</th><th>含义</th></tr>
+      </thead>
+      <tbody id="fieldTable"></tbody>
+    </table>
+  </div>
+
+  <footer>
+    纯静态页面 · 所有操作在浏览器本地完成 · 不收集任何数据<br>
+    数据来源：目标域名的 <code>/cdn-cgi/trace</code> 端点（Cloudflare 提供）
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+/* 字段定义：含义、是否高亮、可选的值转换函数 */
+var FIELD_DEFINITIONS = {
+  fl:           { desc: "Flow ID，Cloudflare 内部连接标识", highlight: false },
+  h:            { desc: "Hostname，访问的主机名", highlight: false },
+  ip:           { desc: "客户端出口 IP 地址", highlight: true },
+  ts:           { desc: "Timestamp，Unix 时间戳（秒）", highlight: false, transform: formatTimestamp },
+  visit_scheme: { desc: "访问使用的协议（http / https）", highlight: false },
+  uag:          { desc: "User-Agent，客户端浏览器标识", highlight: false },
+  colo:         { desc: "Colocation，处理请求的 Cloudflare 数据中心代码", highlight: true, transform: formatColo },
+  sliver:       { desc: "Cloudflare 内部路由标识，通常为 none", highlight: false },
+  http:         { desc: "HTTP 协议版本", highlight: false },
+  loc:          { desc: "客户端 IP 所在的国家/地区代码", highlight: true, transform: formatLoc },
+  tls:          { desc: "TLS 握手版本", highlight: false },
+  sni:          { desc: "Server Name Indication 状态", highlight: false },
+  warp:         { desc: "是否启用 Cloudflare WARP VPN", highlight: false, transform: formatBool },
+  gateway:      { desc: "是否启用 Cloudflare Gateway 安全策略", highlight: false, transform: formatBool },
+  rbi:          { desc: "是否启用 Remote Browser Isolation（远程浏览器隔离）", highlight: false, transform: formatBool },
+  kex:          { desc: "Key Exchange，TLS 密钥交换算法", highlight: false }
+};
+
+/* 常见 Cloudflare 数据中心（IATA 机场代码）中文名称 */
+var COLO_NAMES = {
+  LHR: "英国·伦敦希思罗", LON: "英国·伦敦", MAN: "英国·曼彻斯特", EDI: "英国·爱丁堡",
+  HKG: "中国·香港", TPE: "中国·台北", KHH: "中国·高雄",
+  SIN: "新加坡", NRT: "日本·东京成田", KIX: "日本·大阪", FUK: "日本·福冈",
+  ICN: "韩国·首尔", BKK: "泰国·曼谷", KUL: "马来西亚·吉隆坡", MNL: "菲律宾·马尼拉",
+  CGK: "印尼·雅加达", BOM: "印度·孟买", DEL: "印度·德里", MAA: "印度·金奈", BLR: "印度·班加罗尔",
+  SJC: "美国·圣何塞", LAX: "美国·洛杉矶", SEA: "美国·西雅图", SFO: "美国·旧金山",
+  ORD: "美国·芝加哥", IAD: "美国·华盛顿", DFW: "美国·达拉斯", EWR: "美国·纽瓦克",
+  ATL: "美国·亚特兰大", BOS: "美国·波士顿", MIA: "美国·迈阿密", PHX: "美国·凤凰城",
+  YVR: "加拿大·温哥华", YYZ: "加拿大·多伦多", YUL: "加拿大·蒙特利尔",
+  FRA: "德国·法兰克福", MUC: "德国·慕尼黑", AMS: "荷兰·阿姆斯特丹", CDG: "法国·巴黎",
+  ARN: "瑞典·斯德哥尔摩", WAW: "波兰·华沙", VIE: "奥地利·维也纳", ZRH: "瑞士·苏黎世",
+  MAD: "西班牙·马德里", MXP: "意大利·米兰", FCO: "意大利·罗马", LIS: "葡萄牙·里斯本",
+  SYD: "澳大利亚·悉尼", MEL: "澳大利亚·墨尔本", PER: "澳大利亚·珀斯", AKL: "新西兰·奥克兰",
+  GRU: "巴西·圣保罗", SCL: "智利·圣地亚哥", EZE: "阿根廷·布宜诺斯艾利斯",
+  JNB: "南非·约翰内斯堡", DXB: "阿联酋·迪拜", IST: "土耳其·伊斯坦多尔", TLV: "以色列·特拉维夫"
+};
+
+var regionNames = null;
+try {
+  regionNames = new Intl.DisplayNames(["zh-CN"], { type: "region" });
+} catch (e) {
+  regionNames = null;
+}
+
+function formatTimestamp(v) {
+  var n = Number(v);
+  if (!isFinite(n)) { return v; }
+  var d = new Date(n * 1000);
+  return v + "  (" + d.toLocaleString("zh-CN") + ")";
+}
+
+function formatColo(v) {
+  var name = COLO_NAMES[v.toUpperCase()];
+  return name ? v + "  ·  " + name : v;
+}
+
+function formatLoc(v) {
+  if (regionNames) {
+    try {
+      var name = regionNames.of(v.toUpperCase());
+      if (name && name !== v) { return v + "  ·  " + name; }
+    } catch (e) { /* 忽略无效代码 */ }
+  }
+  return v;
+}
+
+function formatBool(v) {
+  if (v === "on")  { return "✓ 开启"; }
+  if (v === "off") { return "✗ 关闭"; }
+  return v;
+}
+
+function showMessage(text, type) {
+  var el = document.getElementById("message");
+  el.textContent = text;
+  el.className = "message " + type;
+}
+
+function clearMessage() {
+  var el = document.getElementById("message");
+  el.className = "message hidden";
+  el.textContent = "";
+}
+
+function parseTrace(text) {
+  var result = {};
+  var lines = text.split(/\r?\n/);
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    var eq = line.indexOf("=");
+    if (eq > 0) {
+      var key = line.slice(0, eq).trim();
+      var val = line.slice(eq + 1).trim();
+      if (key) { result[key] = val; }
+    }
+  }
+  return result;
+}
+
+function renderResults(data) {
+  var container = document.getElementById("results");
+  container.textContent = "";
+
+  var knownKeys = Object.keys(FIELD_DEFINITIONS);
+  var present = knownKeys.filter(function(k) { return data[k] !== undefined; });
+  var extra = Object.keys(data).filter(function(k) { return !FIELD_DEFINITIONS[k]; });
+  var allKeys = present.concat(extra);
+
+  if (allKeys.length === 0) {
+    showMessage("未解析到任何有效字段，请检查输入格式。", "error");
+    return;
+  }
+
+  for (var i = 0; i < allKeys.length; i++) {
+    var key = allKeys[i];
+    var def = FIELD_DEFINITIONS[key] || { desc: "未知字段", highlight: false };
+    var raw = data[key];
+    var display = def.transform ? def.transform(raw) : raw;
+
+    var card = document.createElement("div");
+    card.className = "card" + (def.highlight ? " highlight" : "");
+
+    var fieldEl = document.createElement("div");
+    fieldEl.className = "field";
+    fieldEl.textContent = key;
+
+    var valueEl = document.createElement("div");
+    valueEl.className = "value";
+    valueEl.textContent = display;
+
+    var descEl = document.createElement("div");
+    descEl.className = "desc";
+    descEl.textContent = def.desc;
+
+    card.appendChild(fieldEl);
+    card.appendChild(valueEl);
+    card.appendChild(descEl);
+    container.appendChild(card);
+  }
+
+  document.getElementById("resultsSection").classList.remove("hidden");
+  document.getElementById("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderFieldTable() {
+  var tbody = document.getElementById("fieldTable");
+  var keys = Object.keys(FIELD_DEFINITIONS);
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var tr = document.createElement("tr");
+    var td1 = document.createElement("td");
+    td1.textContent = key;
+    var td2 = document.createElement("td");
+    td2.textContent = FIELD_DEFINITIONS[key].desc;
+    tr.appendChild(td1);
+    tr.appendChild(td2);
+    tbody.appendChild(tr);
+  }
+}
+
+function isValidDomain(input) {
+  return /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(input) && input.indexOf("..") === -1;
+}
+
+function query() {
+  clearMessage();
+  var domain = document.getElementById("domain").value.trim();
+  if (!domain) {
+    showMessage("请输入域名。", "error");
+    return;
+  }
+  if (!isValidDomain(domain)) {
+    showMessage("域名格式无效，仅允许字母、数字、点和连字符。", "error");
+    return;
+  }
+
+  var btn = document.getElementById("queryBtn");
+  btn.disabled = true;
+  btn.classList.add("loading");
+  btn.textContent = "查询中";
+
+  var url = "https://" + domain + "/cdn-cgi/trace";
+  fetch(url, { cache: "no-store", mode: "cors" })
+    .then(function(resp) {
+      if (!resp.ok) { throw new Error("HTTP " + resp.status); }
+      return resp.text();
+    })
+    .then(function(text) {
+      var data = parseTrace(text);
+      var count = Object.keys(data).length;
+      if (count === 0) { throw new Error("响应中未找到 trace 数据"); }
+      renderResults(data);
+      showMessage("查询成功，共解析 " + count + " 个字段。", "info");
+    })
+    .catch(function(err) {
+      showMessage(
+        "自动查询失败：" + err.message + "。\n" +
+        "可能是浏览器 CORS 限制导致，请手动访问 https://" + domain + "/cdn-cgi/trace ，\n" +
+        "将输出内容粘贴到上方文本框后点击「解析文本」。",
+        "error"
+      );
+    })
+    .finally(function() {
+      btn.disabled = false;
+      btn.classList.remove("loading");
+      btn.textContent = "查询";
+    });
+}
+
+function parseManual() {
+  clearMessage();
+  var text = document.getElementById("manualInput").value;
+  if (!text.trim()) {
+    showMessage("请粘贴 trace 输出内容。", "error");
+    return;
+  }
+  var data = parseTrace(text);
+  var count = Object.keys(data).length;
+  if (count === 0) {
+    showMessage("未解析到有效字段，格式应为 key=value 每行一个。", "error");
+    return;
+  }
+  renderResults(data);
+  showMessage("解析成功，共解析 " + count + " 个字段。", "info");
+}
+
+document.getElementById("queryBtn").addEventListener("click", query);
+document.getElementById("parseBtn").addEventListener("click", parseManual);
+document.getElementById("domain").addEventListener("keydown", function(e) {
+  if (e.key === "Enter") { query(); }
+});
+
+renderFieldTable();
+</script>
+</body>
+</html>
